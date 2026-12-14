@@ -1,225 +1,242 @@
 # Adaptive Auto Harness for Agentic AI Applications
 
-> A lightweight, extensible framework for evaluating tool-using AI agents and adaptively selecting tests based on observed failures.
+A lightweight Python framework for evaluating agents and studying how past failures can guide the choice of future tests.
 
-**Status:** Project scaffold / early development  
-**Timeline:** 6 months  
-**Primary goal:** Learn by building a reproducible, measurable agent-evaluation framework.
+**Status:** Early development · **Python:** 3.11+ · **Package version:** `0.1.0`
 
-## 1. Problem
+The current harness runs a deterministic mock agent against a versioned JSON dataset, checks each answer against explicit ground truth, and saves a structured experiment report. It runs locally without a GPU, model API, database, or third-party runtime dependencies.
 
-Agentic AI systems can fail in ways that answer-only evaluation misses: choosing the wrong tool, using tools in the wrong order, exceeding a step budget, returning an incorrect result, or failing on slightly different task formulations.
+> **Implementation scope:** This README describes the `feature/experiment-tracking` implementation. Until it is merged, `main` contains the earlier baseline. Tool use, adaptive selection, and LLM integration are planned, not implemented.
 
-A fixed test suite is a useful baseline, but it may repeatedly test known behavior while missing emerging weaknesses. This project explores whether past evaluation results can help prioritize more informative tests.
+## Quick start
 
-## 2. Proposed solution
-
-Build a small evaluation harness that:
-
-1. Runs an agent against a versioned set of tasks.
-2. Records outcomes and execution metadata.
-3. Evaluates results using explicit, testable criteria.
-4. Categorizes failures.
-5. Selects or generates follow-up tests based on previous failures.
-6. Compares adaptive selection with fixed-suite and random-selection baselines.
-7. Produces a reproducible report.
-
-The first version will use deterministic mock agents and synthetic tasks. A single LLM-backed agent will be added later, behind a provider-independent interface.
-
-## 3. Project goals
-
-### In scope
-
-- Python package with a clean, modular interface.
-- Versioned JSON test cases and deterministic mock agents.
-- Correctness, task success, failure-category, and tool-use checks.
-- Run records with duration, steps, errors, and optional token/cost metadata.
-- Fixed and random test-selection baselines.
-- A simple adaptive test-prioritization strategy informed by observed failures.
-- Regression tests to ensure previously passing cases remain covered.
-- Reproducible experiments, CLI entry point, charts, and documentation.
-- Optional integration with one LLM API, with secrets supplied through environment variables.
-
-### Explicitly out of scope for the initial six months
-
-- Training or fine-tuning foundation models.
-- Building a general-purpose autonomous coding agent.
-- Multi-agent self-evolution or a complex agent orchestration platform.
-- Reproducing large research benchmarks that require paid infrastructure.
-- Claiming adaptive evaluation is better without controlled experimental evidence.
-- Production-grade distributed execution or a hosted SaaS dashboard.
-
-## 4. Six-month roadmap
-
-Assumption: roughly 1–2 hours/day alongside coursework. The timeline is a target; extend a phase if its milestone is not reliable.
-
-| Month | Focus | Deliverable / acceptance criterion |
-|---|---|---|
-| 1 | Python package, Git workflow, task schema, mock agent, baseline evaluator | A local command runs a small deterministic dataset and reports pass/fail and success rate. |
-| 2 | Test quality and reliability | Automated tests cover evaluator behavior, malformed outputs, exceptions, empty datasets, and repeatable runs. |
-| 3 | Agent interface, tool-use tasks, run records | At least one mock tool-using agent; records include task ID, outcome, steps/tool calls, duration, and failure reason where available. |
-| 4 | Failure analysis and adaptive selection v1 | Failure categories plus a transparent, rule-based strategy that prioritizes tests related to observed weaknesses. |
-| 5 | Controlled experiments and one optional LLM integration | Compare fixed, random, and adaptive selection under equal test budgets; report failure discovery and cost/latency where measurable. |
-| 6 | Robustness, analysis, documentation, demo | Reproducible experiment script, charts, limitations, usage guide, and a short demo. Claims are limited to what the results support. |
-
-### Milestone gates
-
-- **Gate 1:** Baseline metrics and tests are correct before adding an LLM.
-- **Gate 2:** Adaptive selection is compared against fixed and random baselines.
-- **Gate 3:** Experimental claims include task count, test budget, repetitions, and limitations.
-- **Gate 4:** Another person can install and run the project using the documented steps.
-
-## 5. Evaluation plan
-
-Measure more than one number:
-
-- **Task success rate:** fraction of tasks meeting explicit success criteria.
-- **Failure discovery:** unique failing cases found under a fixed test budget.
-- **Failure-category coverage:** distinct failure types found.
-- **Regression rate:** previously passing cases that fail after an agent or configuration change.
-- **Latency:** execution duration per task and summary statistics.
-- **Tool-use validity:** whether required tool calls and constraints were followed.
-- **Estimated cost / token usage:** only when the selected provider exposes reliable usage data.
-
-### Baselines
-
-1. **Fixed suite:** run the same predefined tests.
-2. **Random selection:** choose from the candidate pool randomly, using a recorded seed.
-3. **Adaptive selection:** prioritize tests using recorded failures and documented selection rules.
-
-Use the same candidate pool and comparable evaluation budgets when comparing strategies. Repeat experiments where randomness or LLM output can change results. This project evaluates and prioritizes tests; it does not automatically make the underlying agent better by itself.
-
-## 6. Compute and cost requirements
-
-### Minimum development setup
-
-- Modern 4-core CPU.
-- **8 GB RAM minimum; 16 GB recommended.**
-- Around 1–2 GB free disk space for code, virtual environment, and small results.
-- Python 3.11+ and Git.
-- Internet access for GitHub and optional API calls.
-
-**GPU:** Not required for the core project. The mock agent, evaluator, metrics, test selection, and plots run on CPU.
-
-### Optional LLM experiments
-
-- Use a hosted model API for the first real-agent integration; no local GPU is needed.
-- Keep provider credentials in environment variables and never commit secrets.
-- Set request, token, and spending limits; log actual usage when available.
-- Begin with a small test set and a low-cost model. API prices and model availability change, so no fixed cost is promised.
-- Local models are optional, not a project requirement.
-
-## 7. Planned repository structure
-
-```text
-adaptive-auto-harness/
-├── README.md
-├── LICENSE
-├── .gitignore
-├── .env.example
-├── pyproject.toml
-├── src/
-│   └── auto_harness/
-│       ├── __init__.py
-│       ├── schemas.py
-│       ├── agent.py
-│       ├── evaluation.py
-│       ├── tracing.py
-│       ├── failure_analysis.py
-│       ├── selection/
-│       │   ├── __init__.py
-│       │   ├── base.py
-│       │   ├── random_selector.py
-│       │   └── adaptive_selector.py
-│       └── reporting.py
-├── datasets/
-│   └── README.md
-├── examples/
-│   └── README.md
-├── experiments/
-│   └── README.md
-├── tests/
-│   ├── test_evaluation.py
-│   └── test_selection.py
-└── docs/
-    ├── architecture.md
-    └── experiment_protocol.md
-```
-
-This is the target structure, not a claim that all modules are implemented. Empty directories are represented with README files or `.gitkeep`. Build only what the current milestone needs.
-
-## 8. Quick start
-
-Requirements: Python 3.11+ and Git.
+Install Git and Python 3.11 or newer. Clone the repository and run the commands from the directory containing `pyproject.toml`.
 
 ```bash
 git clone https://github.com/coep-dsai/adaptive-auto-harness.git
 cd adaptive-auto-harness
+# Before the experiment-tracking PR is merged:
+git switch feature/experiment-tracking
 python -m venv .venv
 ```
 
-Activate the environment:
+Activate the environment using the command for your shell:
+
+**Windows PowerShell**
 
 ```powershell
-# Windows PowerShell
 .\.venv\Scripts\Activate.ps1
 ```
 
+**macOS / Linux**
+
 ```bash
-# macOS / Linux
 source .venv/bin/activate
 ```
 
-Install development dependencies:
+Install the package in editable mode with the development dependencies, run the tests, and start an experiment:
 
 ```bash
-python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-pytest
+python -m pytest -v
+python -m auto_harness --name baseline_test
 ```
 
-The scaffold includes a minimal evaluator and initial tests. Further CLI and adaptive features will be added incrementally.
+### What a successful first run looks like
 
-## 9. Development principles
+```text
+[PASS] math_001
+[FAIL] math_002
+[PASS] geo_001
+[PASS] str_001
+[FAIL] logic_001
 
-- Prefer simple, inspectable algorithms before LLM-based judges.
-- Keep evaluation independent from a specific agent framework or model provider.
-- Make randomness reproducible with explicit seeds.
-- Store experiment configuration and results in machine-readable formats.
-- Test failure paths, not just successful examples.
-- Treat model-generated judgments as noisy measurements; validate them against explicit checks where possible.
-- Document limitations and negative results.
-- Never commit API keys, credentials, private datasets, or personal data.
+Total Tasks     : 5
+Passed          : 3
+Failed          : 2
+Success Rate    : 60.00%
+```
 
-## 10. Research questions
+**The two failures are intentional.** The mock agent returns `50` instead of `60` for a multiplication task and `Yes` instead of `No` when asked whether 17 is even. These cases check that the evaluator catches wrong answers. The 60% score is not a benchmark of model intelligence. The framework's automated tests should all pass.
 
-1. Under a fixed evaluation budget, can failure-informed selection discover more distinct failures than random selection?
-2. Which failure categories benefit most from adaptive test prioritization?
-3. Does adaptive selection retain value when the task distribution changes?
-4. What is the trade-off between failure discovery, evaluation latency, and API cost?
+The CLI also prints the run ID, timestamp, agent timing, and saved report path. Repeating the default run should reproduce the same task outcomes, not identical timestamps, IDs, or durations.
 
-These are questions to investigate, not results already established.
+## Command-line reference
 
-## 11. Current status
+```bash
+python -m auto_harness --help
+python -m auto_harness --version
+python -m auto_harness --dataset datasets/basic_tasks_v1.json --name baseline_01 --output-dir results/baseline
+```
 
-- [x] Initial repository scaffold and documentation
-- [x] Deterministic mock agent and baseline evaluator
-- [x] Basic evaluator and selector tests
-- [ ] Structured traces
-- [ ] Failure categorization
-- [ ] Fixed and random baselines in a unified experiment runner
-- [ ] Adaptive test prioritization
-- [ ] Controlled comparison and report
-- [ ] Optional LLM-backed agent
-- [ ] Final demo and documentation
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `--dataset` | `datasets/basic_tasks_v1.json` | Path to the input JSON file |
+| `--name` | `baseline_evaluation` | Human-readable label stored in report metadata |
+| `--output-dir` | `results` | Directory for generated reports; created if missing |
+| `--version` | — | Print the package version and exit |
+| `-h`, `--help` | — | Show available arguments and exit |
 
-## 12. References and related work
+Relative paths resolve from the current working directory. The experiment name is a label, not the filename. You can repeat a named experiment without replacing earlier reports.
 
-This is an educational project in agent evaluation and adaptive harness design. It is not an implementation or reproduction of any particular research system.
+## How evaluation works
 
-- [Adaptive Auto-Harness paper (arXiv)](https://arxiv.org/abs/2606.01770)
-- [pytest documentation](https://docs.pytest.org/)
-- [OpenAI Agents SDK documentation](https://developers.openai.com/api/docs/guides/agents/sdk)
+1. **Load and validate.** The loader checks the dataset version, task fields, non-empty strings, and unique task IDs before running the agent.
+2. **Execute.** The runner processes every task sequentially in dataset order. The agent receives the prompt, not the expected output.
+3. **Measure.** `time.perf_counter()` measures each agent invocation in milliseconds. Dataset loading, grading, and report writing are excluded.
+4. **Grade.** The evaluator applies `strip().casefold()` to both strings and checks exact equality. `" New Delhi "` matches `"new delhi"`; `"4.0"` does not match `"4"`.
+5. **Report.** The harness prints a summary and writes the metadata, aggregate metrics, and individual results to JSON.
 
-## License
+### Failure handling
 
+| `failure_reason` | Meaning |
+| --- | --- |
+| `null` | The normalized answer matched |
+| `incorrect_output` | The agent returned a nonmatching string |
+| `invalid_output_type` | The agent returned a non-string value |
+| `agent_error: <message>` | The agent raised an exception during execution |
+
+An ordinary agent exception is recorded against that task and execution continues. Invalid dataset files and report-writing errors are CLI errors, not agent failures. The harness does not enforce timeouts or step budgets.
+
+## Dataset format
+
+The included `datasets/basic_tasks_v1.json` contains five tasks across arithmetic, geography, string manipulation, and logic. A minimal valid dataset looks like this:
+
+```json
+{
+  "dataset_version": "1.0",
+  "tasks": [
+    {
+      "task_id": "math_001",
+      "category": "arithmetic",
+      "prompt": "What is 2 + 2?",
+      "expected_output": "4"
+    }
+  ]
+}
+```
+
+Only version `"1.0"` is supported. Each task must contain exactly the four fields shown above, all as non-empty strings. IDs must be unique within the file. Keep numeric answers quoted. Extra task fields such as `difficulty` and `tags` are not yet accepted.
+
+**Adding a task does not teach the mock agent a new response.** `MockAgent` uses an exact prompt-to-response lookup and returns `"Unknown"` for unfamiliar prompts. To create a controlled pass or failure, add a corresponding response in `src/auto_harness/agent.py`. Keep the expected answer in the dataset independent of the response mapping.
+
+## Experiment reports
+
+Each run creates `<output-dir>/<run_id>.json`. The ID combines a UTC timestamp with eight hexadecimal characters from a UUID4, for example `20261214T103000Z_a81bc239`. Exclusive file creation prevents an existing report from being overwritten if an ID collides.
+
+The following example illustrates a report for the **one-task dataset above**, not the five-task default run. Timing and identifiers are illustrative.
+
+```json
+{
+  "report_version": "1.0",
+  "metadata": {
+    "run_id": "20261214T103000Z_a81bc239",
+    "experiment_name": "single_task_check",
+    "timestamp": "2026-12-14T10:30:00+00:00",
+    "dataset_path": "datasets/single_task.json",
+    "dataset_version": "1.0",
+    "agent_name": "MockAgent",
+    "harness_version": "0.1.0"
+  },
+  "metrics": {
+    "total_tasks": 1,
+    "passed": 1,
+    "failed": 0,
+    "success_rate": 100.0,
+    "total_duration_ms": 0.002,
+    "average_duration_ms": 0.002
+  },
+  "results": [
+    {
+      "task_id": "math_001",
+      "expected_output": "4",
+      "actual_output": "4",
+      "passed": true,
+      "duration_ms": 0.002,
+      "failure_reason": null
+    }
+  ]
+}
+```
+
+- **Success rate** is `100 × passed / total_tasks`. Exceptions and invalid outputs count as failures. For an empty dataset, the implementation returns `0.0` and reports average latency as `null`; no tasks were evaluated.
+- **Latency** summarizes agent invocation time, not end-to-end experiment time. Mock lookup timings are not representative of LLM latency.
+- **Reproducibility:** Reports identify the dataset path and version but do not capture a content hash, Git revision, or full environment. For comparisons, keep the input file and record `git rev-parse HEAD` alongside the report.
+
+Generated JSON files under `results/` are ignored by Git. Reports contain expected answers, agent output, and potentially exception text. Review them before sharing; never commit credentials or private data.
+
+## Code organization
+
+| Path | Responsibility |
+| --- | --- |
+| `src/auto_harness/__init__.py` | Package version |
+| `src/auto_harness/__main__.py` | CLI, experiment configuration, and component wiring |
+| `src/auto_harness/schemas.py` | Frozen `Task`, `EvaluationResult`, and `ExperimentMetadata` dataclasses |
+| `src/auto_harness/loader.py` | JSON loading and validation |
+| `src/auto_harness/agent.py` | Deterministic `MockAgent` |
+| `src/auto_harness/runner.py` | Sequential execution, timing, and agent error handling |
+| `src/auto_harness/evaluation.py` | Answer comparison and success rate |
+| `src/auto_harness/tracking.py` | Run IDs and UTC timestamps |
+| `src/auto_harness/reporting.py` | Aggregate metrics, terminal summaries, and JSON reports |
+| `datasets/` | Versioned synthetic tasks |
+| `tests/` | Automated tests |
+| `docs/`, `examples/`, `experiments/` | Supporting documentation and experiment materials |
+
+The runner accepts tasks and an agent instance rather than constructing them internally. Its current type annotation still names `MockAgent`; a provider-independent agent interface is planned.
+
+## Testing and troubleshooting
+
+```bash
+python -m pytest -v
+```
+
+The baseline and experiment-tracking work define 13 unit tests: six for evaluation, three for tracking, and four for reporting. They cover normalization, correct and incorrect responses, empty results, timestamps, report serialization, and overwrite protection. Full CLI integration and runner failure-path coverage remain planned.
+
+### `No module named auto_harness`
+
+Check which interpreter is running and whether the editable package is installed there:
+
+```bash
+python -c "import sys; print(sys.executable)"
+python -m pip show adaptive-auto-harness
+```
+
+The interpreter should be inside the project's `.venv`. On Windows, you can bypass shell activation from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m auto_harness --help
+```
+
+### `Dataset not found`
+
+Run from the directory containing `pyproject.toml`, or pass an absolute path using `--dataset`.
+
+## Research direction
+
+**Under an equal test budget, can failure-informed selection find more distinct failing cases than fixed or random selection?**
+
+The current runner evaluates every task. It does not yet read historical reports to select tests or modify the agent. The planned comparison will use a common candidate pool and equal execution budgets:
+
+| Strategy | Planned selection rule |
+| --- | --- |
+| Fixed | Execute a predefined sequence of tasks |
+| Random | Sample candidates using a recorded seed |
+| Adaptive | Prioritize tasks related to observed failures while reserving budget for exploration |
+
+The primary measure will be unique failing task IDs discovered per budget. Secondary measures will include failure-category coverage, regressions, tool-use validity, latency, and cost where reliable usage data exists. Experiments will report pool size, budget, repetitions, seeds, and limitations. No adaptive advantage has been demonstrated.
+
+## Six-month roadmap
+
+| Phase | Focus | Status |
+| --- | --- | --- |
+| Month 1 | Baseline runner, CLI, experiment tracking, expanded dataset, and first release | Baseline working; tracking on feature branch; dataset expansion next |
+| Month 2 | Loader, runner, CLI, malformed-output, and repeatability tests | Initial unit tests in place |
+| Month 3 | Agent interface, mock tools, step budgets, and execution traces | Planned |
+| Month 4 | Failure taxonomy and transparent adaptive prioritization | Planned |
+| Month 5 | Equal-budget comparisons and optional hosted LLM integration | Planned |
+| Month 6 | Robustness analysis, reproducible scripts, charts, documentation, and demo | Planned |
+
+The next milestone targets a separate 25-task capability dataset, systematic mock-agent weaknesses, and category-level metrics while retaining the original five tasks for regression checks.
+
+This is an educational evaluation project, not a model-training system or a reproduction of a specific research benchmark. The core project will remain runnable without paid infrastructure.
