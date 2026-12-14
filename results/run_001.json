@@ -1,0 +1,48 @@
+{
+    "total_tasks": 5,
+    "passed": 3,
+    "failed": 2,
+    "success_rate": 60.0,
+    "results": [
+        {
+            "task_id": "math_001",
+            "expected_output": "4",
+            "actual_output": "4",
+            "passed": true,
+            "duration_ms": 0.0017999991541728377,
+            "failure_reason": null
+        },
+        {
+            "task_id": "math_002",
+            "expected_output": "60",
+            "actual_output": "50",
+            "passed": false,
+            "duration_ms": 0.0024999972083605826,
+            "failure_reason": "incorrect_output"
+        },
+        {
+            "task_id": "geo_001",
+            "expected_output": "New Delhi",
+            "actual_output": "New Delhi",
+            "passed": true,
+            "duration_ms": 0.0025999979698099196,
+            "failure_reason": null
+        },
+        {
+            "task_id": "str_001",
+            "expected_output": "olleh",
+            "actual_output": "olleh",
+            "passed": true,
+            "duration_ms": 0.001500004145782441,
+            "failure_reason": null
+        },
+        {
+            "task_id": "logic_001",
+            "expected_output": "No",
+            "actual_output": "Yes",
+            "passed": false,
+            "duration_ms": 0.0026000052457675338,
+            "failure_reason": "incorrect_output"
+        }
+    ]
+}

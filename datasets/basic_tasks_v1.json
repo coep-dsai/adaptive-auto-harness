@@ -1,0 +1,35 @@
+{
+  "dataset_version": "1.0",
+  "tasks": [
+    {
+      "task_id": "math_001",
+      "category": "arithmetic",
+      "prompt": "What is 2 + 2?",
+      "expected_output": "4"
+    },
+    {
+      "task_id": "math_002",
+      "category": "arithmetic",
+      "prompt": "What is 12 multiplied by 5?",
+      "expected_output": "60"
+    },
+    {
+      "task_id": "geo_001",
+      "category": "geography",
+      "prompt": "What is the capital of India?",
+      "expected_output": "New Delhi"
+    },
+    {
+      "task_id": "str_001",
+      "category": "string",
+      "prompt": "Reverse the string hello.",
+      "expected_output": "olleh"
+    },
+    {
+      "task_id": "logic_001",
+      "category": "logic",
+      "prompt": "Is 17 an even number? Answer Yes or No.",
+      "expected_output": "No"
+    }
+  ]
+}
