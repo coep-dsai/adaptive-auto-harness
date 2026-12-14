@@ -1,14 +1,11 @@
 Metadata-Version: 2.4
 Name: adaptive-auto-harness
 Version: 0.1.0
-Summary: A lightweight framework for evaluating agents and adaptively prioritizing tests.
+Summary: A framework for evaluating tool-using AI agents
 Requires-Python: >=3.11
 Description-Content-Type: text/markdown
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0; extra == "dev"
-Requires-Dist: ruff>=0.6; extra == "dev"
-Requires-Dist: matplotlib>=3.8; extra == "dev"
-Requires-Dist: pandas>=2.2; extra == "dev"
 
 # Adaptive Auto Harness for Agentic AI Applications
 
