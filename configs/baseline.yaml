@@ -1,0 +1,9 @@
+config_id: baseline_v1
+model_name: mock
+temperature: 0.0
+max_steps: 10
+max_tokens: 2048
+timeout_seconds: 30.0
+system_prompt_file: ../prompts/system_prompt.txt
+tool_schemas_file: tool_schemas.json
+memory_policy_file: memory_policy.yaml
