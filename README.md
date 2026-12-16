@@ -1,23 +1,12 @@
 # Adaptive Auto-Harness
 
-Can changing an agent’s system prompt, tool descriptions, and memory policy improve first-attempt task success within a fixed token budget, without changing model weights?
+A lightweight Python framework for evaluating agents and studying how past failures can guide the choice of future tests.
 
-**Phase 1 · Analyze | Python 3.11+ | Baseline package `0.1.0`**
+**Status:** Early development · **Python:** 3.11+ · **Package version:** `0.1.0`
 
-The current harness evaluates a deterministic mock agent and records task outcomes, latency, and experiment metadata. It runs locally without a GPU or API key. The LLM wrapper, step-level tracing, and automated configuration changes are planned, not implemented.
+The current harness runs a deterministic mock agent against a versioned JSON dataset, checks each answer against explicit ground truth, and saves a structured experiment report. It runs locally without a GPU, model API, database, or third-party runtime dependencies.
 
-## Project scope
-
-The shared baseline provides a CLI, versioned datasets, deterministic grading, and JSON experiment reports. The two development branches build on this baseline. Each branch documents its own work; the default branch describes shared functionality only.
-
-## Four-phase optimization plan
-
-1. **Analyze:** Group failed traces by observable symptoms such as tool errors or context exhaustion.
-2. **Hypothesize:** Identify a possible cause and a measurable prediction for a configuration change.
-3. **Mutate:** Modify a versioned prompt, tool description, or memory policy while keeping model weights fixed.
-4. **Verify:** Compare the candidate with the baseline under the same task and token limits. Accept only changes that improve validation pass@1 within budget.
-
-Use development tasks to diagnose failures and validation tasks to select candidates. Reserve a separate held-out test set for final reporting; do not use its failures to tune configurations. Define pass@1 as the fraction of tasks solved on the first attempt. Report task counts, repetitions, token use, latency, and uncertainty alongside any improvement. The proposed 15–22% uplift is a target, not a measured result; specify relative percent versus percentage points before experiments.
+> **Implementation scope:** This README describes the `feature/experiment-tracking` implementation. Until it is merged, `main` contains the earlier baseline. Tool use, adaptive selection, and LLM integration are planned, not implemented.
 
 ## Quick start
 
@@ -26,6 +15,8 @@ Install Git and Python 3.11 or newer. Clone the repository and run the commands 
 ```bash
 git clone https://github.com/coep-dsai/adaptive-auto-harness.git
 cd adaptive-auto-harness
+# Before the experiment-tracking PR is merged:
+git switch feature/experiment-tracking
 python -m venv .venv
 ```
 
@@ -221,13 +212,31 @@ The interpreter should be inside the project's `.venv`. On Windows, you can bypa
 
 Run from the directory containing `pyproject.toml`, or pass an absolute path using `--dataset`.
 
-## 14-week team roadmap
+## Research direction
 
-| Target window | Deliverable |
+**Under an equal test budget, can failure-informed selection find more distinct failing cases than fixed or random selection?**
+
+The current runner evaluates every task. It does not yet read historical reports to select tests or modify the agent. The planned comparison will use a common candidate pool and equal execution budgets:
+
+| Strategy | Planned selection rule |
 | --- | --- |
-| December–early January | Instrument the base agent wrapper and telemetry logger. |
-| Mid-January–February | Integrate the Docker task runner and failure analyzer. |
-| Late February–mid-March | Run automated configuration changes and validation comparisons. |
-| Late March | Evaluate frozen configurations on held-out tasks and publish pass@1 versus token-cost curves, code, and limitations. |
+| Fixed | Execute a predefined sequence of tasks |
+| Random | Sample candidates using a recorded seed |
+| Adaptive | Prioritize tasks related to observed failures while reserving budget for exploration |
 
-The proposed stack includes LangGraph for agent execution, Inspect AI and Docker for evaluation, MLflow for tracking, and DSPy for later optimization. SWE-bench Lite and BIRD-SQL are candidate benchmarks. None is required for the current mock quick start.
+The primary measure will be unique failing task IDs discovered per budget. Secondary measures will include failure-category coverage, regressions, tool-use validity, latency, and cost where reliable usage data exists. Experiments will report pool size, budget, repetitions, seeds, and limitations. No adaptive advantage has been demonstrated.
+
+## Six-month roadmap
+
+| Phase | Focus | Status |
+| --- | --- | --- |
+| Month 1 | Baseline runner, CLI, experiment tracking, expanded dataset, and first release | Baseline working; tracking on feature branch; dataset expansion next |
+| Month 2 | Loader, runner, CLI, malformed-output, and repeatability tests | Initial unit tests in place |
+| Month 3 | Agent interface, mock tools, step budgets, and execution traces | Planned |
+| Month 4 | Failure taxonomy and transparent adaptive prioritization | Planned |
+| Month 5 | Equal-budget comparisons and optional hosted LLM integration | Planned |
+| Month 6 | Robustness analysis, reproducible scripts, charts, documentation, and demo | Planned |
+
+The next milestone targets a separate 25-task capability dataset, systematic mock-agent weaknesses, and category-level metrics while retaining the original five tasks for regression checks.
+
+This is an educational evaluation project, not a model-training system or a reproduction of a specific research benchmark. The core project will remain runnable without paid infrastructure.
