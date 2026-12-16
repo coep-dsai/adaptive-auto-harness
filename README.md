@@ -1,242 +1,135 @@
 # Adaptive Auto-Harness · Pod A — Harness & Mutator
 
-Can changing an agent’s system prompt, tool descriptions, and memory policy improve first-attempt task success within a fixed token budget, without changing model weights?
+**Phase 1: Analyze · Python 3.11+ · Package 0.1.0 · 32 tests passed locally**
 
-**Phase 1 · Analyze | Python 3.11+ | Baseline package `0.1.0`**
+We are building an instrumented agent wrapper to study whether changes to prompts, tool descriptions, and memory policies improve first-attempt task success under a fixed token budget, without changing model weights.
 
-The current harness evaluates a deterministic mock agent and records task outcomes, latency, and experiment metadata. It runs locally without a GPU or API key. The LLM wrapper, step-level tracing, and automated configuration changes are planned, not implemented.
-
-## Branch scope
-
-This branch develops the configurable agent wrapper, execution telemetry, and, later, the configuration mutator. **Phase 1 is about observing the baseline before changing it.** The commands below run the existing mock implementation.
-
-## Phase 1 — Analyze
-
-Pod A’s first deliverable is a trace that lets a developer reconstruct what the agent did and where a task failed. A final answer and a pass/fail flag alone cannot distinguish a wrong tool choice from a tool execution error.
-
-- [x] Run a versioned mock dataset and save per-task results with timing and experiment IDs.
-- [ ] Version the system prompt, tool schemas, memory policy, and execution limits.
-- [ ] Connect mock and LLM agents through a common interface.
-- [ ] Record ordered model and tool events, elapsed time, errors, and termination reason. Redact secrets before saving traces.
-- [ ] Record provider-reported token usage and estimated cost where supported. Mark unavailable measurements as unknown, not zero.
-- [ ] Verify successful, failed, and budget-exhausted runs and publish a baseline summary.
-
-## Planned execution contract
-
-| Record | What it captures |
-| --- | --- |
-| `HarnessConfig` | Model ID, prompt version, tool definitions, memory policy, and limits |
-| `AgentResponse` | Final output, termination reason, and trace reference |
-| `ExecutionTrace` | Run ID, task ID, configuration identity, and ordered steps |
-| `ExecutionStep` | Event type, sequence number, duration, and error status |
-| `ToolCall` | Call ID, tool name, redacted arguments, and result or error |
-| `TokenUsage` | Input and output token counts when available |
-
-**Phase 1 acceptance check:** Run a successful task, a failed tool call, and a budget-exhausted task. Each saved trace should identify the configuration, show the events in order, and explain why execution stopped. Existing mock grading must still produce three passes and two intentional failures.
-
-## Later work
-
-Use development traces to propose changes to prompts, tool descriptions, or context handling. Compare each candidate against a frozen baseline using validation pass@1 and a fixed token budget. Keep model weights unchanged and reserve held-out tasks for final reporting.
+The current CLI runs a deterministic mock agent and saves task outcomes, timing, and experiment metadata. **The execution schemas are implemented and tested, but the runner does not yet emit step-level traces, measure token usage, or enforce execution budgets.** No model API, GPU, or external runtime dependency is required for the baseline.
 
 ## Quick start
 
-Install Git and Python 3.11 or newer. Clone the repository and run the commands from the directory containing `pyproject.toml`.
+From a checkout containing the execution schemas, run these commands in the directory containing `pyproject.toml`:
 
 ```bash
-git clone https://github.com/coep-dsai/adaptive-auto-harness.git
-cd adaptive-auto-harness
 python -m venv .venv
 ```
 
-Activate the environment using the command for your shell:
-
-**Windows PowerShell**
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-**macOS / Linux**
-
-```bash
-source .venv/bin/activate
-```
-
-Install the package in editable mode with the development dependencies, run the tests, and start an experiment:
+Activate the environment with `.\.venv\Scripts\Activate.ps1` in Windows PowerShell or `source .venv/bin/activate` on macOS/Linux. Then run:
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -v
-python -m auto_harness --name baseline_test
+python -m auto_harness --name schema_regression_test
 ```
 
-### What a successful first run looks like
+The expected baseline is **3 passed, 2 failed, 60% task success**. The mock agent deliberately answers `math_002` and `logic_001` incorrectly. These failures verify the grader; they are not failed unit tests or a measure of model quality.
 
-```text
-[PASS] math_001
-[FAIL] math_002
-[PASS] geo_001
-[PASS] str_001
-[FAIL] logic_001
+### CLI options
 
-Total Tasks     : 5
-Passed          : 3
-Failed          : 2
-Success Rate    : 60.00%
-```
-
-**The two failures are intentional.** The mock agent returns `50` instead of `60` for a multiplication task and `Yes` instead of `No` when asked whether 17 is even. These cases check that the evaluator catches wrong answers. The 60% score is not a benchmark of model intelligence. The framework's automated tests should all pass.
-
-The CLI also prints the run ID, timestamp, agent timing, and saved report path. Repeating the default run should reproduce the same task outcomes, not identical timestamps, IDs, or durations.
-
-## Command-line reference
+| Option | Default or behavior |
+| --- | --- |
+| `--dataset` | `datasets/basic_tasks_v1.json` |
+| `--name` | `baseline_evaluation` — report label, not filename |
+| `--output-dir` | `results` — created if missing |
+| `--help`, `--version` | Show usage or package version and exit |
 
 ```bash
-python -m auto_harness --help
-python -m auto_harness --version
 python -m auto_harness --dataset datasets/basic_tasks_v1.json --name baseline_01 --output-dir results/baseline
 ```
 
-| Option | Default | Purpose |
-| --- | --- | --- |
-| `--dataset` | `datasets/basic_tasks_v1.json` | Path to the input JSON file |
-| `--name` | `baseline_evaluation` | Human-readable label stored in report metadata |
-| `--output-dir` | `results` | Directory for generated reports; created if missing |
-| `--version` | — | Print the package version and exit |
-| `-h`, `--help` | — | Show available arguments and exit |
+Relative paths resolve from the working directory. If Python cannot find `auto_harness`, check `python -c "import sys; print(sys.executable)"` and reinstall with the project's virtual environment active.
 
-Relative paths resolve from the current working directory. The experiment name is a label, not the filename. You can repeat a named experiment without replacing earlier reports.
+## Baseline evaluation
 
-## How evaluation works
+`loader.py` validates the dataset. `runner.py` passes each prompt to `MockAgent` in dataset order, times the call, and records exceptions or invalid output types. `evaluation.py` compares the expected and actual strings after `strip().casefold()`. This ignores surrounding whitespace and case, but `4` and `4.0` do not match.
 
-1. **Load and validate.** The loader checks the dataset version, task fields, non-empty strings, and unique task IDs before running the agent.
-2. **Execute.** The runner processes every task sequentially in dataset order. The agent receives the prompt, not the expected output.
-3. **Measure.** `time.perf_counter()` measures each agent invocation in milliseconds. Dataset loading, grading, and report writing are excluded.
-4. **Grade.** The evaluator applies `strip().casefold()` to both strings and checks exact equality. `" New Delhi "` matches `"new delhi"`; `"4.0"` does not match `"4"`.
-5. **Report.** The harness prints a summary and writes the metadata, aggregate metrics, and individual results to JSON.
-
-### Failure handling
-
-| `failure_reason` | Meaning |
-| --- | --- |
-| `null` | The normalized answer matched |
-| `incorrect_output` | The agent returned a nonmatching string |
-| `invalid_output_type` | The agent returned a non-string value |
-| `agent_error: <message>` | The agent raised an exception during execution |
-
-An ordinary agent exception is recorded against that task and execution continues. Invalid dataset files and report-writing errors are CLI errors, not agent failures. The harness does not enforce timeouts or step budgets.
-
-## Dataset format
-
-The included `datasets/basic_tasks_v1.json` contains five tasks across arithmetic, geography, string manipulation, and logic. A minimal valid dataset looks like this:
+### Dataset contract
 
 ```json
 {
   "dataset_version": "1.0",
   "tasks": [
-    {
-      "task_id": "math_001",
-      "category": "arithmetic",
-      "prompt": "What is 2 + 2?",
-      "expected_output": "4"
-    }
+    {"task_id": "math_001", "category": "arithmetic", "prompt": "What is 2 + 2?", "expected_output": "4"}
   ]
 }
 ```
 
-Only version `"1.0"` is supported. Each task must contain exactly the four fields shown above, all as non-empty strings. IDs must be unique within the file. Keep numeric answers quoted. Extra task fields such as `difficulty` and `tags` are not yet accepted.
+Task IDs must be unique. Each task requires exactly the four non-empty string fields above. The mock agent uses exact prompt lookup and returns `Unknown` for unfamiliar prompts. The agent receives no expected answer from the runner.
 
-**Adding a task does not teach the mock agent a new response.** `MockAgent` uses an exact prompt-to-response lookup and returns `"Unknown"` for unfamiliar prompts. To create a controlled pass or failure, add a corresponding response in `src/auto_harness/agent.py`. Keep the expected answer in the dataset independent of the response mapping.
+### Reports
 
-## Experiment reports
+`tracking.py` generates a UTC timestamp and a run ID with a random UUID suffix. `reporting.py` creates `<output-dir>/<run_id>.json` without overwriting existing reports.
 
-Each run creates `<output-dir>/<run_id>.json`. The ID combines a UTC timestamp with eight hexadecimal characters from a UUID4, for example `20261214T103000Z_a81bc239`. Exclusive file creation prevents an existing report from being overwritten if an ID collides.
-
-The following example illustrates a report for the **one-task dataset above**, not the five-task default run. Timing and identifiers are illustrative.
-
-```json
-{
-  "report_version": "1.0",
-  "metadata": {
-    "run_id": "20261214T103000Z_a81bc239",
-    "experiment_name": "single_task_check",
-    "timestamp": "2026-12-14T10:30:00+00:00",
-    "dataset_path": "datasets/single_task.json",
-    "dataset_version": "1.0",
-    "agent_name": "MockAgent",
-    "harness_version": "0.1.0"
-  },
-  "metrics": {
-    "total_tasks": 1,
-    "passed": 1,
-    "failed": 0,
-    "success_rate": 100.0,
-    "total_duration_ms": 0.002,
-    "average_duration_ms": 0.002
-  },
-  "results": [
-    {
-      "task_id": "math_001",
-      "expected_output": "4",
-      "actual_output": "4",
-      "passed": true,
-      "duration_ms": 0.002,
-      "failure_reason": null
-    }
-  ]
-}
-```
-
-- **Success rate** is `100 × passed / total_tasks`. Exceptions and invalid outputs count as failures. For an empty dataset, the implementation returns `0.0` and reports average latency as `null`; no tasks were evaluated.
-- **Latency** summarizes agent invocation time, not end-to-end experiment time. Mock lookup timings are not representative of LLM latency.
-- **Reproducibility:** Reports identify the dataset path and version but do not capture a content hash, Git revision, or full environment. For comparisons, keep the input file and record `git rev-parse HEAD` alongside the report.
-
-Generated JSON files under `results/` are ignored by Git. Reports contain expected answers, agent output, and potentially exception text. Review them before sharing; never commit credentials or private data.
-
-## Code organization
-
-| Path | Responsibility |
+| Section | Contents |
 | --- | --- |
-| `src/auto_harness/__init__.py` | Package version |
-| `src/auto_harness/__main__.py` | CLI, experiment configuration, and component wiring |
-| `src/auto_harness/schemas.py` | Frozen `Task`, `EvaluationResult`, and `ExperimentMetadata` dataclasses |
-| `src/auto_harness/loader.py` | JSON loading and validation |
-| `src/auto_harness/agent.py` | Deterministic `MockAgent` |
-| `src/auto_harness/runner.py` | Sequential execution, timing, and agent error handling |
-| `src/auto_harness/evaluation.py` | Answer comparison and success rate |
-| `src/auto_harness/tracking.py` | Run IDs and UTC timestamps |
-| `src/auto_harness/reporting.py` | Aggregate metrics, terminal summaries, and JSON reports |
-| `datasets/` | Versioned synthetic tasks |
-| `tests/` | Automated tests |
-| `docs/`, `examples/`, `experiments/` | Supporting documentation and experiment materials |
+| `report_version` | Report format `1.0` |
+| `metadata` | Run ID, experiment name, timestamp, dataset path and version, agent name, harness version |
+| `metrics` | Task counts, success percentage, total and mean agent invocation time in milliseconds |
+| `results` | Per-task ID, expected and actual output, verdict, duration, and failure reason |
 
-The runner accepts tasks and an agent instance rather than constructing them internally. Its current type annotation still names `MockAgent`; a provider-independent agent interface is planned.
+Failure reasons include `incorrect_output`, `invalid_output_type`, and `agent_error: <message>`. Empty runs report `0.0` success and no average latency. Timings exclude grading and file I/O. Keep the dataset and Git revision for comparisons; the report does not yet capture a content hash or commit ID. Do not commit credentials or sensitive report data.
 
-## Testing and troubleshooting
+## Execution schemas
 
-```bash
-python -m pytest -v
+[`src/auto_harness/schemas.py`](src/auto_harness/schemas.py) retains `Task`, `EvaluationResult`, and `ExperimentMetadata` and adds six frozen dataclasses. These define what the future wrapper will exchange, not new CLI features.
+
+| Record | Purpose and constraints |
+| --- | --- |
+| `HarnessConfig` | Model, system prompt, temperature, tool schemas, memory policy, and positive execution limits. Defaults: `mock`, 10 steps, 2,048 tokens, 30 seconds. |
+| `TokenUsage` | Optional input/output counts and estimated USD cost. `total_tokens` is unknown if either count is missing. |
+| `ToolCall` | Call ID, tool name, arguments, result, duration, and error. |
+| `ExecutionStep` | Numbered, timestamped event with optional content, usage, tool data, and error. Tool events require a `ToolCall`. |
+| `ExecutionTrace` | Run, task, trace, and configuration IDs plus sequential events starting at 1, aggregate usage, and duration. |
+| `AgentResponse` | Output, termination reason, trace, and optional error. `completed` requires a string output, not necessarily a correct answer. |
+
+Events: `model_call`, `tool_call`, `tool_result`, `final_output`, `error`. A tool invocation and its result count as two events but one tool call.
+
+Termination reasons: `completed`, `agent_error`, `tool_error`, `step_limit`, `token_limit`, `timeout`, `context_overflow`, `invalid_output`.
+
+### Construct a trace without invoking a model
+
+```python
+from auto_harness.schemas import AgentResponse, ExecutionStep, ExecutionTrace, HarnessConfig
+
+config = HarnessConfig()
+step = ExecutionStep(
+    step_number=1, step_type="final_output",
+    timestamp="2026-01-01T00:00:00+00:00", content="4",
+)
+trace = ExecutionTrace(
+    trace_id="trace_001", run_id="run_001", task_id="math_001",
+    config_id=config.config_id, steps=(step,),
+)
+response = AgentResponse(output=step.content, termination_reason="completed", trace=trace)
+assert response.trace.total_steps == 1
+assert response.trace.total_tool_calls == 0
+assert response.trace.token_usage.total_tokens is None
 ```
 
-The baseline and experiment-tracking work define 13 unit tests: six for evaluation, three for tracking, and four for reporting. They cover normalization, correct and incorrect responses, empty results, timestamps, report serialization, and overwrite protection. Full CLI integration and runner failure-path coverage remain planned.
+Frozen dataclasses do not freeze nested dictionaries. `dataclasses.asdict()` omits computed properties. Before logging real traces, redact sensitive values and ensure tool payloads are JSON-compatible. Trace-level usage is supplied separately, not automatically summed from steps.
 
-### `No module named auto_harness`
+## Verification
 
-Check which interpreter is running and whether the editable package is installed there:
+Local verification of schema commit `c1b2080` on Windows, Python 3.11.9 and pytest 9.2.0:
 
-```bash
-python -c "import sys; print(sys.executable)"
-python -m pip show adaptive-auto-harness
-```
+| Test module | Passed | Coverage |
+| --- | ---: | --- |
+| `test_schemas.py` | 17 | Defaults, validation, event ordering, serialization, and tool-call counting |
+| `test_evaluation.py` | 6 | Answer normalization and success rate |
+| `test_reporting.py` | 4 | Metrics, persistence, and overwrite protection |
+| `test_selection.py` | 2 | Seeded random selection and budget handling |
+| `test_tracking.py` | 3 | Run IDs and timestamps |
+| **Total** | **32** | **No failures** |
 
-The interpreter should be inside the project's `.venv`. On Windows, you can bypass shell activation from the repository root:
+Run `python -m pytest tests/test_schemas.py -v` for the schema suite alone. The separate CLI regression run reproduced the expected five-task baseline. The selector tests do not imply that the default CLI selects a subset of tasks.
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\python.exe -m auto_harness --help
-```
+## Phase 1 checklist
 
-### `Dataset not found`
+- [x] Implement deterministic evaluation, experiment tracking, and JSON reporting.
+- [x] Define execution schemas and verify baseline compatibility.
+- [ ] **Next: externalize harness configuration** — load and validate prompts, model settings, tool schemas, memory policies, and limits.
+- [ ] Add a common agent interface, mock tools, and chronological trace collection.
+- [ ] Integrate an LLM wrapper, enforce budgets, and record available token usage, latency, and cost.
+- [ ] Verify successful, failed-tool, and budget-exhausted runs end to end. Add failure summaries, pass@1 reporting, and MLflow logging.
 
-Run from the directory containing `pyproject.toml`, or pass an absolute path using `--dataset`.
-
+Later phases will use development traces to identify bottlenecks, propose configuration changes, and compare candidates on validation tasks. Keep the final test set separate and report pass@1 alongside token cost. No performance improvement has been established.
