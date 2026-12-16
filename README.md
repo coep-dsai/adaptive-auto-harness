@@ -1,6 +1,6 @@
 # Adaptive Auto-Harness · Pod A — Harness & Mutator
 
-**Phase 1: Analyze · Python 3.11+ · Package 0.1.0 · Step 3: External configuration**
+**Phase 1: Analyze · Python 3.11+ · Package 0.1.0 · Step 4: Agent interface and mock tools**
 
 We are building an instrumented agent wrapper to study whether changes to prompts, tool descriptions, and memory policies improve first-attempt task success under a fixed token budget, without changing model weights.
 
@@ -38,6 +38,23 @@ python -m auto_harness --dataset datasets/basic_tasks_v1.json --name baseline_01
 ```
 
 Relative paths resolve from the working directory. If Python cannot find `auto_harness`, check `python -c "import sys; print(sys.executable)"` and reinstall with the project's virtual environment active.
+
+## Step 4 · Agent interface and mock tools
+
+`interfaces.Agent` is a structural protocol for `run(prompt: str) -> str`. Existing agents need no inheritance. Runtime protocol checks confirm method presence, not the full signature. `ToolMockAgent` is an opt-in Python test double, not a language model: the caller selects the tool in a JSON request.
+
+```python
+from auto_harness.interfaces import Agent
+from auto_harness.tool_agent import ToolMockAgent
+
+agent: Agent = ToolMockAgent()
+request = '{"tool":"calculator","arguments":{"a":12,"b":5,"operation":"multiply"}}'
+assert agent.run(request) == '60'
+```
+
+Use `ToolMockAgent().execute(request)` **instead of** `run` to inspect a `ToolCall` with ID, arguments, result, duration and error. Each invocation executes the tool once. The fixed registry in `tools.py` supports `calculator` (integer operands; add, subtract, multiply, divide) and `reverse_text` (string `text`). Division uses Python true division. Unknown tools, invalid arguments and division by zero produce error records; `run` raises `RuntimeError` on those errors. Malformed requests raise `ValueError`.
+
+The default CLI still uses `MockAgent`. The registry is not yet driven by profile files. Multi-step traces and structured `AgentResponse` integration are future work.
 
 ## Step 3 · External harness configuration
 
@@ -163,6 +180,16 @@ Frozen dataclasses do not freeze nested dictionaries. `dataclasses.asdict()` omi
 
 ## Verification
 
+### Step 4 checks
+
+```bash
+python -m pytest tests/test_tool_agent.py -v
+python -m pytest -q
+python -m auto_harness --name tool_regression_test
+```
+
+The new module defines 13 cases. With all prior tests unchanged, expect 56 cases and the original 3/5 mock result. These are acceptance criteria, not verified counts.
+
 ### Step 3 verification commands
 
 ```bash
@@ -194,7 +221,8 @@ Run `python -m pytest tests/test_schemas.py -v` for the schema suite alone. The 
 - [x] Define execution schemas and verify baseline compatibility.
 - [x] Define the external profile format and implement the loader and configuration tests.
 - [ ] Verify the configuration suite and baseline regression locally.
-- [ ] **Next: Step 4** — introduce a common agent interface and mock tools.
+- [x] Define the agent protocol, standalone tools, and a JSON-driven mock agent.
+- [ ] Verify tool tests and baseline compatibility.
 - [ ] Collect chronological traces and connect profiles to the runner.
 - [ ] Integrate an LLM wrapper, enforce budgets, and record available token usage, latency, and cost.
 - [ ] Verify successful, failed-tool, and budget-exhausted runs end to end. Add failure summaries, pass@1 reporting, and MLflow logging.
