@@ -1,12 +1,42 @@
-# Adaptive Auto-Harness
+# Adaptive Auto-Harness · Pod A — Harness & Mutator
 
-A lightweight Python framework for evaluating agents and studying how past failures can guide the choice of future tests.
+Can changing an agent’s system prompt, tool descriptions, and memory policy improve first-attempt task success within a fixed token budget, without changing model weights?
 
-**Status:** Early development · **Python:** 3.11+ · **Package version:** `0.1.0`
+**Phase 1 · Analyze | Python 3.11+ | Baseline package `0.1.0`**
 
-The current harness runs a deterministic mock agent against a versioned JSON dataset, checks each answer against explicit ground truth, and saves a structured experiment report. It runs locally without a GPU, model API, database, or third-party runtime dependencies.
+The current harness evaluates a deterministic mock agent and records task outcomes, latency, and experiment metadata. It runs locally without a GPU or API key. The LLM wrapper, step-level tracing, and automated configuration changes are planned, not implemented.
 
-> **Implementation scope:** This README describes the `feature/experiment-tracking` implementation. Until it is merged, `main` contains the earlier baseline. Tool use, adaptive selection, and LLM integration are planned, not implemented.
+## Branch scope
+
+This branch develops the configurable agent wrapper, execution telemetry, and, later, the configuration mutator. **Phase 1 is about observing the baseline before changing it.** The commands below run the existing mock implementation.
+
+## Phase 1 — Analyze
+
+Pod A’s first deliverable is a trace that lets a developer reconstruct what the agent did and where a task failed. A final answer and a pass/fail flag alone cannot distinguish a wrong tool choice from a tool execution error.
+
+- [x] Run a versioned mock dataset and save per-task results with timing and experiment IDs.
+- [ ] Version the system prompt, tool schemas, memory policy, and execution limits.
+- [ ] Connect mock and LLM agents through a common interface.
+- [ ] Record ordered model and tool events, elapsed time, errors, and termination reason. Redact secrets before saving traces.
+- [ ] Record provider-reported token usage and estimated cost where supported. Mark unavailable measurements as unknown, not zero.
+- [ ] Verify successful, failed, and budget-exhausted runs and publish a baseline summary.
+
+## Planned execution contract
+
+| Record | What it captures |
+| --- | --- |
+| `HarnessConfig` | Model ID, prompt version, tool definitions, memory policy, and limits |
+| `AgentResponse` | Final output, termination reason, and trace reference |
+| `ExecutionTrace` | Run ID, task ID, configuration identity, and ordered steps |
+| `ExecutionStep` | Event type, sequence number, duration, and error status |
+| `ToolCall` | Call ID, tool name, redacted arguments, and result or error |
+| `TokenUsage` | Input and output token counts when available |
+
+**Phase 1 acceptance check:** Run a successful task, a failed tool call, and a budget-exhausted task. Each saved trace should identify the configuration, show the events in order, and explain why execution stopped. Existing mock grading must still produce three passes and two intentional failures.
+
+## Later work
+
+Use development traces to propose changes to prompts, tool descriptions, or context handling. Compare each candidate against a frozen baseline using validation pass@1 and a fixed token budget. Keep model weights unchanged and reserve held-out tasks for final reporting.
 
 ## Quick start
 
@@ -15,8 +45,6 @@ Install Git and Python 3.11 or newer. Clone the repository and run the commands 
 ```bash
 git clone https://github.com/coep-dsai/adaptive-auto-harness.git
 cd adaptive-auto-harness
-# Before the experiment-tracking PR is merged:
-git switch feature/experiment-tracking
 python -m venv .venv
 ```
 
@@ -212,31 +240,3 @@ The interpreter should be inside the project's `.venv`. On Windows, you can bypa
 
 Run from the directory containing `pyproject.toml`, or pass an absolute path using `--dataset`.
 
-## Research direction
-
-**Under an equal test budget, can failure-informed selection find more distinct failing cases than fixed or random selection?**
-
-The current runner evaluates every task. It does not yet read historical reports to select tests or modify the agent. The planned comparison will use a common candidate pool and equal execution budgets:
-
-| Strategy | Planned selection rule |
-| --- | --- |
-| Fixed | Execute a predefined sequence of tasks |
-| Random | Sample candidates using a recorded seed |
-| Adaptive | Prioritize tasks related to observed failures while reserving budget for exploration |
-
-The primary measure will be unique failing task IDs discovered per budget. Secondary measures will include failure-category coverage, regressions, tool-use validity, latency, and cost where reliable usage data exists. Experiments will report pool size, budget, repetitions, seeds, and limitations. No adaptive advantage has been demonstrated.
-
-## Six-month roadmap
-
-| Phase | Focus | Status |
-| --- | --- | --- |
-| Month 1 | Baseline runner, CLI, experiment tracking, expanded dataset, and first release | Baseline working; tracking on feature branch; dataset expansion next |
-| Month 2 | Loader, runner, CLI, malformed-output, and repeatability tests | Initial unit tests in place |
-| Month 3 | Agent interface, mock tools, step budgets, and execution traces | Planned |
-| Month 4 | Failure taxonomy and transparent adaptive prioritization | Planned |
-| Month 5 | Equal-budget comparisons and optional hosted LLM integration | Planned |
-| Month 6 | Robustness analysis, reproducible scripts, charts, documentation, and demo | Planned |
-
-The next milestone targets a separate 25-task capability dataset, systematic mock-agent weaknesses, and category-level metrics while retaining the original five tasks for regression checks.
-
-This is an educational evaluation project, not a model-training system or a reproduction of a specific research benchmark. The core project will remain runnable without paid infrastructure.
