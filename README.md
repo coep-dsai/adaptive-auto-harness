@@ -1,4 +1,4 @@
-# Adaptive Auto Harness for Agentic AI Applications
+# Adaptive Auto-Harness
 
 A lightweight Python framework for evaluating agents and studying how past failures can guide the choice of future tests.
 
