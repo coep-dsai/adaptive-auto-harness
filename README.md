@@ -1,14 +1,14 @@
 # Adaptive Auto-Harness · Pod A — Harness & Mutator
 
-**Phase 1: Analyze · Python 3.11+ · Package 0.1.0 · 32 tests passed locally**
+**Phase 1: Analyze · Python 3.11+ · Package 0.1.0 · Step 3: External configuration**
 
 We are building an instrumented agent wrapper to study whether changes to prompts, tool descriptions, and memory policies improve first-attempt task success under a fixed token budget, without changing model weights.
 
-The current CLI runs a deterministic mock agent and saves task outcomes, timing, and experiment metadata. **The execution schemas are implemented and tested, but the runner does not yet emit step-level traces, measure token usage, or enforce execution budgets.** No model API, GPU, or external runtime dependency is required for the baseline.
+The current CLI runs a deterministic mock agent and saves task outcomes, timing, and experiment metadata. **The execution schemas are implemented and tested, but the runner does not yet emit step-level traces, measure token usage, or enforce execution budgets.** The configuration loader requires `PyYAML>=6.0,<7` in the `pyproject.toml` runtime dependencies. No GPU or model API is required.
 
 ## Quick start
 
-From a checkout containing the execution schemas, run these commands in the directory containing `pyproject.toml`:
+From a checkout containing the configuration loader, run these commands in the directory containing `pyproject.toml`:
 
 ```bash
 python -m venv .venv
@@ -38,6 +38,59 @@ python -m auto_harness --dataset datasets/basic_tasks_v1.json --name baseline_01
 ```
 
 Relative paths resolve from the working directory. If Python cannot find `auto_harness`, check `python -c "import sys; print(sys.executable)"` and reinstall with the project's virtual environment active.
+
+## Step 3 · External harness configuration
+
+[`load_config()`](src/auto_harness/config.py) reads a trusted local YAML profile and returns a validated `HarnessConfig`. **The loader is available through Python, not the CLI.** Editing a profile changes the loaded object, not the current mock run.
+
+| File | Purpose |
+| --- | --- |
+| [`configs/baseline.yaml`](configs/baseline.yaml) | Model settings, budgets, and paths to the three assets below |
+| [`prompts/system_prompt.txt`](prompts/system_prompt.txt) | Nonempty UTF-8 instructions |
+| [`configs/tool_schemas.json`](configs/tool_schemas.json) | JSON array of objects; `[]` means no tools |
+| [`configs/memory_policy.yaml`](configs/memory_policy.yaml) | A single `policy` key; baseline value `none` |
+
+### Load the baseline
+
+From the repository root, after installing the package:
+
+```bash
+python -c "from auto_harness.config import load_config; print(load_config('configs/baseline.yaml'))"
+```
+
+The baseline profile contains:
+
+```yaml
+config_id: baseline_v1
+model_name: mock
+temperature: 0.0
+max_steps: 10
+max_tokens: 2048
+timeout_seconds: 30.0
+system_prompt_file: ../prompts/system_prompt.txt
+tool_schemas_file: tool_schemas.json
+memory_policy_file: memory_policy.yaml
+```
+
+### Try a new profile without changing the baseline
+
+Copy `configs/baseline.yaml` to `configs/candidate_01.yaml`. Set `config_id: candidate_01` and `max_steps: 25` in the copy. Compare the profiles in Python:
+
+```python
+from auto_harness.config import load_config
+
+baseline = load_config('configs/baseline.yaml')
+candidate = load_config('configs/candidate_01.yaml')
+assert (baseline.max_steps, candidate.max_steps) == (10, 25)
+```
+
+Asset references resolve relative to the profile's directory. Both profiles still share the same assets. To experiment with a new prompt, copy the prompt file and change only the candidate's `system_prompt_file` reference.
+
+### Validation and limits
+
+The loader uses `yaml.safe_load` and rejects missing or unexpected profile keys, blank identifiers, invalid numeric settings, empty prompts, and malformed asset structures. Step and token limits must be positive integers, temperature finite and nonnegative, and timeout finite and positive. Missing files raise `FileNotFoundError`; invalid content raises `ValueError`.
+
+Tool validation checks the JSON container, not provider-specific fields. A memory policy is a name, not an active memory implementation. Budget enforcement and runtime configuration wiring remain future work. Keep credentials out of configuration files.
 
 ## Baseline evaluation
 
@@ -110,6 +163,18 @@ Frozen dataclasses do not freeze nested dictionaries. `dataclasses.asdict()` omi
 
 ## Verification
 
+### Step 3 verification commands
+
+```bash
+python -m pytest tests/test_config.py -v
+python -m pytest -v
+python -m auto_harness --name config_regression_test
+```
+
+The [configuration suite](tests/test_config.py) adds 11 cases covering profile-relative paths, asset overrides, invalid settings, missing files, and malformed tool containers. **Expected, not yet verified:** 43 tests total (32 previous + 11 new). The CLI should retain its 3/5 baseline. That regression check verifies existing behavior, not profile integration.
+
+### Last verified baseline (Step 2)
+
 Local verification of schema commit `c1b2080` on Windows, Python 3.11.9 and pytest 9.2.0:
 
 | Test module | Passed | Coverage |
@@ -127,8 +192,10 @@ Run `python -m pytest tests/test_schemas.py -v` for the schema suite alone. The 
 
 - [x] Implement deterministic evaluation, experiment tracking, and JSON reporting.
 - [x] Define execution schemas and verify baseline compatibility.
-- [ ] **Next: externalize harness configuration** — load and validate prompts, model settings, tool schemas, memory policies, and limits.
-- [ ] Add a common agent interface, mock tools, and chronological trace collection.
+- [x] Define the external profile format and implement the loader and configuration tests.
+- [ ] Verify the configuration suite and baseline regression locally.
+- [ ] **Next: Step 4** — introduce a common agent interface and mock tools.
+- [ ] Collect chronological traces and connect profiles to the runner.
 - [ ] Integrate an LLM wrapper, enforce budgets, and record available token usage, latency, and cost.
 - [ ] Verify successful, failed-tool, and budget-exhausted runs end to end. Add failure summaries, pass@1 reporting, and MLflow logging.
 
